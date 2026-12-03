@@ -19,6 +19,7 @@
 #include <sysio/float.hpp>
 #include <sysio/varint.hpp>
 #include <sysio/bitset.hpp>
+#include <sysio/slug_name.hpp>
 
 #ifdef __sysio_cdt__
 #include <cwchar>
@@ -403,6 +404,7 @@ using sysio::name;
 using sysio::varuint32;
 using sysio::varint32;
 using sysio::bitset;
+using sysio::slug_name;
 
 using sysio::time_point;
 using sysio::time_point_sec;
