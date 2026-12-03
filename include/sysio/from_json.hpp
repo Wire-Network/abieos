@@ -4,6 +4,7 @@
 #include "for_each_field.hpp"
 #include "check.hpp"
 #include <functional>
+#include <iterator>
 #include <optional>
 #include <rapidjson/reader.h>
 #include <vector>

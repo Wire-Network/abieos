@@ -30,6 +30,7 @@
 
 #include <charconv>
 #include <ctime>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <variant>
