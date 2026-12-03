@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include "for_each_field.hpp"
 #include "check.hpp"
+#include <algorithm>
 #include <functional>
 #include <iterator>
 #include <optional>

@@ -1571,6 +1571,19 @@ void check_types() {
                      R"({"scope":"alice","sym_code":"5462355"})");
     }
 
+    // slug_name: 8 big-endian bytes, spelled as wire-sysio's fc::slug_name spells them ("ETH" is 0x0000154200000000)
+    check_be_key(R"(["code"])", R"(["slug_name"])", "0000154200000000", R"({"code":"ETH"})");
+    check_be_key(R"(["code"])", R"(["slug_name"])", "0000a00000000000", R"({"code":"\u0000"})"); // symbol past the alphabet
+
+    // composite key: chain_code (slug_name) + account (name) + ts_ms (uint64), sysio.opreg's dellog layout
+    {
+        uint64_t alice_raw = abieos_string_to_name(context, "alice");
+        char hex[50];
+        std::snprintf(hex, sizeof(hex), "0000154200000000%016" PRIx64 "0000000000000007", alice_raw);
+        check_be_key(R"(["chain_code","account","ts_ms"])", R"(["slug_name","name","uint64"])", hex,
+                     R"({"chain_code":"ETH","account":"alice","ts_ms":"7"})");
+    }
+
     // Error: trailing bytes
     check_be_key_error(R"(["v"])", R"(["uint8"])", "0001", "trailing byte");
 
@@ -1578,6 +1591,7 @@ void check_types() {
     // field type ("name"/"checksum256") rather than the internal read width.
     check_be_key_error(R"(["v"])", R"(["uint64"])", "00", "reading uint64");
     check_be_key_error(R"(["v"])", R"(["name"])", "00", "reading name");
+    check_be_key_error(R"(["v"])", R"(["slug_name"])", "00", "reading slug_name");
     check_be_key_error(R"(["v"])", R"(["int64"])", "00", "reading int64");
     check_be_key_error(R"(["v"])", R"(["float64"])", "00", "reading float64");
     check_be_key_error(R"(["v"])", R"(["checksum256"])", "00", "reading checksum256");
