@@ -6,6 +6,7 @@
 #include "rapidjson/document.h"
 #include "rapidjson/stringbuffer.h"
 #include "rapidjson/writer.h"
+#include <cctype>
 #include <cinttypes>
 #include <stdexcept>
 #include <stdio.h>
@@ -1397,6 +1398,52 @@ void check_types() {
     check_type(context, 0, "bitset", R"("110001011011000110101011101001100110000110000000000000000001")");
     check_type(context, 0, "bitset", R"("110001011011000110101011101001100110000111111111111111111110")");
 
+    // `slug_name` checks: every packed value and spelling below is what wire-sysio's fc::slug_name gives
+    // ---------------------------------------------------------------------------------------------------
+    auto lower = [](std::string s) {
+        for (auto& c : s)
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return s;
+    };
+    auto check_slug_name = [&](const char* json, const std::string& hex) {
+        check_type(context, 0, "slug_name", json);
+        check_context(context, abieos_json_to_bin(context, 0, "slug_name", json));
+        std::string packed = lower(check_context(context, abieos_get_bin_hex(context)));
+        if (packed != hex)
+            throw std::runtime_error(std::string("slug_name ") + json + " packed as " + packed + ", expected " + hex);
+    };
+    check_slug_name(R"("")", "0000000000000000");
+    check_slug_name(R"("A")", "0000000000040000");
+    check_slug_name(R"("ETH")", "0000000042150000");
+    check_slug_name(R"("WIRE")", "00000085945c0000");
+    check_slug_name(R"("LIQSOL")", "00c03c5394300000");
+    check_slug_name(R"("TRAIL_")", "0050324920510000");
+    check_slug_name(R"("V1")", "00000000c0590000");
+    check_slug_name(R"("ETHEREUM")", "4d55480542150000");
+    check_slug_name(R"("Z_______")", "65599665596a0000");
+    check_slug_name(R"("Z1234567")", "62087e5ec7690000");
+
+    // a packed value with no canonical spelling renders as fc::slug_name renders it
+    auto check_slug_name_render = [&](const char* hex, const char* json) {
+        std::string rendered = check_context(context, abieos_hex_to_json(context, 0, "slug_name", hex));
+        if (rendered != json)
+            throw std::runtime_error(std::string("slug_name ") + hex + " rendered as " + rendered + ", expected " + json);
+    };
+    check_slug_name_render("0100000000000000", R"("")");       // leading symbol slot empty
+    check_slug_name_render("0000008000040000", R"("A")");      // symbol 0 ends the spelling
+    check_slug_name_render("0000000042150080", R"("ETH")");    // bits 48-63 are not read
+    check_slug_name_render("0000000000a00000", R"("\u0000")"); // symbol value past the alphabet
+
+    check_error(context, "Invalid slug_name", [&] { return abieos_json_to_bin(context, 0, "slug_name", R"("eth")"); }, true);
+    check_error(context, "Invalid slug_name", [&] { return abieos_json_to_bin(context, 0, "slug_name", R"("1ETH")"); }, true);
+    check_error(context, "Invalid slug_name", [&] { return abieos_json_to_bin(context, 0, "slug_name", R"("_A")"); }, true);
+    check_error(context, "Invalid slug_name", [&] { return abieos_json_to_bin(context, 0, "slug_name", R"("ET-H")"); }, true);
+    check_error(context, "Invalid slug_name",
+                [&] { return abieos_json_to_bin(context, 0, "slug_name", R"("ABCDEFGHI")"); }, true);
+    // abieos reads a JSON number as its digits, and no spelling starts with a digit
+    check_error(context, "Invalid slug_name", [&] { return abieos_json_to_bin(context, 0, "slug_name", "5"); }, true);
+    check_error(context, "Stream overrun", [&] { return abieos_hex_to_json(context, 0, "slug_name", "0000000042"); }, true);
+
     // ----------------------------------------------------------------------
     // abieos_be_key_hex_to_json — covers every type produced by CDT's
     // be_key_stream encoder in libraries/sysiolib/contracts/sysio/kv_utils.hpp.
@@ -1524,6 +1571,19 @@ void check_types() {
                      R"({"scope":"alice","sym_code":"5462355"})");
     }
 
+    // slug_name: 8 big-endian bytes, spelled as wire-sysio's fc::slug_name spells them ("ETH" is 0x0000154200000000)
+    check_be_key(R"(["code"])", R"(["slug_name"])", "0000154200000000", R"({"code":"ETH"})");
+    check_be_key(R"(["code"])", R"(["slug_name"])", "0000a00000000000", R"({"code":"\u0000"})"); // symbol past the alphabet
+
+    // composite key: chain_code (slug_name) + account (name) + ts_ms (uint64), sysio.opreg's dellog layout
+    {
+        uint64_t alice_raw = abieos_string_to_name(context, "alice");
+        char hex[50];
+        std::snprintf(hex, sizeof(hex), "0000154200000000%016" PRIx64 "0000000000000007", alice_raw);
+        check_be_key(R"(["chain_code","account","ts_ms"])", R"(["slug_name","name","uint64"])", hex,
+                     R"({"chain_code":"ETH","account":"alice","ts_ms":"7"})");
+    }
+
     // Error: trailing bytes
     check_be_key_error(R"(["v"])", R"(["uint8"])", "0001", "trailing byte");
 
@@ -1531,6 +1591,7 @@ void check_types() {
     // field type ("name"/"checksum256") rather than the internal read width.
     check_be_key_error(R"(["v"])", R"(["uint64"])", "00", "reading uint64");
     check_be_key_error(R"(["v"])", R"(["name"])", "00", "reading name");
+    check_be_key_error(R"(["v"])", R"(["slug_name"])", "00", "reading slug_name");
     check_be_key_error(R"(["v"])", R"(["int64"])", "00", "reading int64");
     check_be_key_error(R"(["v"])", R"(["float64"])", "00", "reading float64");
     check_be_key_error(R"(["v"])", R"(["checksum256"])", "00", "reading checksum256");

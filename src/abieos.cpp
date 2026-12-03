@@ -475,6 +475,8 @@ void decode_be_field(const std::string& type, const char*& pos, const char* end,
         out += buf;
     } else if (type == "name") {
         out += "\"" + sysio::name_to_string(read_be64(pos, end, tl)) + "\"";
+    } else if (type == "slug_name") {
+        append_json_string(out, sysio::slug_name{read_be64(pos, end, tl)}.to_string());
     } else if (type == "float32" || type == "float") {
         uint32_t bits = read_be32(pos, end, tl);
         // Reverse encoder: positive had top bit flipped, negative had all bits flipped
