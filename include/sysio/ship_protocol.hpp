@@ -414,22 +414,6 @@ namespace sysio { namespace ship_protocol {
 
    SYSIO_REFLECT(qc_t, block_num, active_policy_sig, pending_policy_sig)
 
-   struct s_header {
-      sysio::name        contract_name      = {};
-      sysio::checksum256 previous_s_id      = {};
-      sysio::checksum256 current_s_id       = {};
-      sysio::checksum256 current_s_root     = {};
-      uint32_t           previous_block_num = {};
-   };
-
-   SYSIO_REFLECT(s_header, contract_name, previous_s_id, current_s_id, current_s_root, previous_block_num)
-
-   struct s_root_extension {
-      s_header s_header_data = {};
-   };
-
-   SYSIO_REFLECT(s_root_extension, s_header_data)
-
    struct block_header {
       sysio::block_timestamp                  timestamp{};
       sysio::name                             producer                  = {};
@@ -943,7 +927,7 @@ namespace sysio { namespace ship_protocol {
 
    SYSIO_REFLECT(producer_schedule_change_extension, base producer_authority_schedule);
 
-   using block_header_extension = std::variant<protocol_feature_activation_extension, s_root_extension>;
+   using block_header_extension = std::variant<protocol_feature_activation_extension>;
 
 }} // namespace sysio::ship_protocol
 
